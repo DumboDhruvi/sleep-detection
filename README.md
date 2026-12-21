@@ -1,67 +1,124 @@
-# Sleep Detection System with Dlib and OpenCV
+# Sleep Detection System
 
-This project implements a **real-time sleep detection system** using Dlib's facial landmark detection and OpenCV for image processing. The system identifies whether a person is present in the video feed and determines if the person is sleeping by calculating the **Eye Aspect Ratio (EAR)** from facial landmarks.
+[![CI](https://github.com/DumboDhruvi/sleep-detection/actions/workflows/ci.yml/badge.svg)](https://github.com/DumboDhruvi/sleep-detection/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/DumboDhruvi/sleep-detection)](https://github.com/DumboDhruvi/sleep-detection/releases)
+[![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-blue)](https://dumbodhruvi.github.io/sleep-detection)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-## 📌 Features
+Cross-platform **sleep and drowsiness detection system** powered by **Eye Aspect Ratio (EAR)** analysis from 68-point facial landmarks. Supports live webcam/image/video inference (OpenCV + Dlib) as well as **100% offline demo mode** via an interactive Streamlit dashboard, CLI, and automated test suite.
 
-- **Human Presence Detection**: Detects the presence of a human face in real time.
-- **Sleep Detection**: Uses Eye Aspect Ratio (EAR) to check if the person is sleeping based on their eye landmarks.
-- **GUI Integration**: A user-friendly graphical interface that allows users to easily interact with the system.
-- **Image and Video Support**: The system can now process both saved images and videos for sleep detection.
+---
 
-## 🚀 How It Works
+## Features
 
-1. **Face Detection**: The system uses Dlib's pre-trained face detector to find faces in the video feed.
-2. **Landmark Detection**: It identifies key facial landmarks using a 68-point model.
-3. **Eye Aspect Ratio (EAR)**: Calculates the EAR to detect whether the eyes are open or closed. If the EAR is consistently below a threshold, the system determines that the person is likely asleep.
-4. **Sleep Confirmation**: If the person's eyes remain closed for a certain number of consecutive frames, the system confirms that the person is sleeping.
+- **EAR Drowsiness Detection**: Computes `EAR = (||p2 - p6|| + ||p3 - p5||) / (2 * ||p1 - p4||)` across both eyes and requires consecutive closed-eye frames (`EYE_AR_CONSEC_FRAMES`) to avoid false alarms on normal blinks.
+- **Interactive Streamlit Dashboard (`app.py`)**: Simulate awake, drowsy, blinking, and no-human sessions with live EAR waveform charts, tune thresholds via sidebar sliders, and run image inference when CV dependencies are installed.
+- **Graceful Cross-Platform Fallback**: OpenCV (`cv2`) and Dlib (`dlib`) are lazily imported; pure-NumPy EAR math, histogram equalization, demo simulations, and tests run cleanly on headless Linux/macOS/CI without native builds.
+- **Multiple Interfaces**: CLI (`source.main`), Streamlit dashboard (`app.py`), legacy Tkinter GUI (`start_app.py`), and reusable Python API (`source.sleep_detection`).
+- **Backward-Compatible Tuple Contract**: `detect_sleep()` continues returning `(is_sleeping, human_status)` while `analyze_frames()` / `analyze_ear_sequence()` provide rich `SleepAnalysisResult` objects.
 
-## 🛠 Installation
+---
 
-1. **Clone the repository**:
+## Screenshots
 
-   ```bash
-   git clone https://github.com/DumboDhruvi/sleep-detection.git
-Navigate to the project directory:
+| Awake | Sleeping |
+| :---: | :---: |
+| ![Awake detection](awake.png) | ![Sleeping detection](sleeping.png) |
 
-bash
-Copy code
+---
+
+## Installation
+
+### Core + Interactive Dashboard (Offline-Ready)
+```bash
+git clone https://github.com/DumboDhruvi/sleep-detection.git
 cd sleep-detection
-Install the required dependencies:
+pip install -e ".[ui]"
+```
 
-bash
-Copy code
-pip install -r requirements.txt
-Download the Dlib shape predictor model:
-http://dlib.net/files/shape_predictor_68_face_landmarks.dat.bz2
-Download the shape_predictor_68_face_landmarks.dat.bz2.
-Extract the shape_predictor_68_face_landmarks.dat file and place it in the project directory.
-## 💻 Usage
-To run the sleep detection system on video frames or images:
+### Optional Live Computer Vision (Webcam / Image / Video)
+```bash
+pip install -e ".[cv]"
+```
+Download Dlib's 68-point facial landmark model from `http://dlib.net/files/shape_predictor_68_face_landmarks.dat.bz2`, extract it, and place `shape_predictor_68_face_landmarks.dat` in the project root or `models/` (or set `SHAPE_PREDICTOR_PATH`).
 
-bash
-Copy code
-python main.py
-Parameters
-EYE_AR_THRESH: The threshold for determining closed eyes.
-EYE_AR_CONSEC_FRAMES: Number of consecutive frames required to confirm sleep.
-You can tweak these parameters in the code for better accuracy depending on your video input.
+---
 
-## 📋 Example
-Here’s a sample of how the system works:
+## Usage
 
-The program reads video frames or saved images, detects faces, and calculates EAR.
-If the EAR is below the set threshold (EYE_AR_THRESH) for a certain number of frames, it identifies the person as asleep.
-## 🖼️ Screenshots
+### Streamlit Dashboard
+```bash
+streamlit run app.py
+```
 
-![Screenshot 1](sleeping.png)
-![Screenshot 2](awake.png)
+### CLI (Demo & Live Webcam)
+```bash
+# Offline demo scenarios: awake, drowsy, blinking, no_human
+python3 -m source.main --demo drowsy --frames 60
 
-## 📅 Future Work
-We aim to improve the system with the following features:
+# Live webcam (requires OpenCV, Dlib, and shape predictor model)
+python3 -m source.main --frames 50 --threshold 0.25 --consec-frames 10
+```
 
-Gaze Detection: Expand the system's capabilities to detect attention or focus based on eye gaze.
-Summary Generation: Generate a comprehensive report at the end of a session summarizing the sleep detection statistics.
-## 🤝 Contributors
-Dhruv Kumar
-Akshint Varma
+### Legacy Tkinter GUI
+```bash
+python3 start_app.py
+```
+
+---
+
+## Configuration
+
+Copy `.env.example` to `.env` if you store the landmark model in a custom location:
+
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `SHAPE_PREDICTOR_PATH` | `shape_predictor_68_face_landmarks.dat` | Path to Dlib's extracted 68-point facial landmark predictor file. |
+
+---
+
+## Project Structure
+
+```text
+sleep-detection/
+├── app.py                   # Interactive Streamlit dashboard (offline demo + upload)
+├── start_app.py             # Legacy Tkinter GUI launcher
+├── source/
+│   ├── __init__.py          # Package exports & __version__
+│   ├── sleep_detection.py   # EAR math, preprocessing, demo generator & detector
+│   ├── camera_input.py      # Lazy-guarded webcam capture helper
+│   ├── video_image_input.py # Saved video & image loaders
+│   ├── main.py              # CLI entrypoint (--demo and live webcam)
+│   └── gui.py               # Tkinter desktop interface
+├── tests/
+│   └── test_sleep_detection.py  # Offline unit & optional Streamlit AppTest suite
+├── test_cases/              # Sample awake/sleeping images and videos
+├── docs/index.html          # GitHub Pages landing page
+├── .github/workflows/ci.yml # CI workflow (py_compile + pytest)
+├── pyproject.toml           # Package metadata & optional dependency groups
+├── requirements.txt         # Core dependencies
+├── .env.example             # Optional environment variable template
+├── CHANGELOG.md             # Release history
+└── LICENSE                  # MIT License
+```
+
+---
+
+## Testing
+
+Run the offline test suite (no webcam, GPU, OpenCV, or Dlib required):
+```bash
+PYTHONPATH=. python3 -m unittest discover tests -v
+```
+
+---
+
+## Contributors
+
+- **Dhruv Kumar**
+- **Akshint Varma**
+
+## License
+
+MIT License — see [LICENSE](LICENSE) for details.
