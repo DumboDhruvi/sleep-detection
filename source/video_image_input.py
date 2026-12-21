@@ -1,52 +1,89 @@
-import cv2
-import numpy as np
-from sleep_detection import detect_sleep  # Assuming detect_sleep is defined in another file
+"""Helpers for loading saved video and image files for sleep detection."""
 
-def load_video(video_path):
-    """Loads a video file, extracts frames, and performs sleep detection on them."""
-    cap = cv2.VideoCapture(video_path)
-    frames = []
+from __future__ import annotations
 
+from pathlib import Path
+from typing import Optional, Tuple
+
+try:
+    import cv2  # type: ignore
+except ImportError:  # pragma: no cover - depends on environment
+    cv2 = None
+
+try:
+    from source.sleep_detection import analyze_frames, detect_sleep
+except ImportError:  # pragma: no cover - direct script execution from source/
+    from sleep_detection import analyze_frames, detect_sleep
+
+
+def load_video_frames(video_path: str):
+    """Extract all frames from a video file."""
+    if cv2 is None:
+        raise RuntimeError(
+            "OpenCV (`cv2`) is required to load video files. "
+            "Install `opencv-python-headless` or `opencv-contrib-python`."
+        )
+
+    path = Path(video_path)
+    if not path.is_file():
+        raise FileNotFoundError(f"Video file not found: {video_path}")
+
+    cap = cv2.VideoCapture(str(path))
     if not cap.isOpened():
-        print(f"Error opening video file: {video_path}")
-        return
+        raise RuntimeError(f"Error opening video file: {video_path}")
 
-    while True:
-        ret, frame = cap.read()
-        if not ret:
-            break  # End of video
-        frames.append(frame)
-
-    cap.release()
-    cv2.destroyAllWindows()
-
-    # Pass the frames to the sleep detection function
-    result = detect_sleep(frames)
-    return result
-    #print(f"Sleep detection result from video: {result}")
+    frames = []
+    try:
+        while True:
+            ret, frame = cap.read()
+            if not ret:
+                break
+            frames.append(frame)
+    finally:
+        cap.release()
+    return frames
 
 
-def load_image(image_path):
-    """Loads an image file and performs sleep detection on it."""
-    image = cv2.imread(image_path)
+def load_video(video_path: str) -> Optional[Tuple[bool, int]]:
+    """Load a video file and return `(is_sleeping, human_status)` or `None` on failure."""
+    try:
+        frames = load_video_frames(video_path)
+    except (FileNotFoundError, RuntimeError) as exc:
+        print(str(exc))
+        return None
+    return detect_sleep(frames, mode="video")
 
+
+def load_image(image_path: str) -> Optional[Tuple[bool, int]]:
+    """Load an image file and return `(is_sleeping, human_status)` or `None` on failure."""
+    if cv2 is None:
+        print(
+            "OpenCV (`cv2`) is required to load image files. "
+            "Install `opencv-python-headless` or `opencv-contrib-python`."
+        )
+        return None
+
+    path = Path(image_path)
+    if not path.is_file():
+        print(f"Image file not found: {image_path}")
+        return None
+
+    image = cv2.imread(str(path))
     if image is None:
         print(f"Error loading image file: {image_path}")
-        return
+        return None
 
-    # Convert image into a list of one frame for compatibility with detect_sleep
-    frames = [image]
+    return detect_sleep([image], mode="image")
 
-    # Pass the image to the sleep detection function
-    result = detect_sleep(frames, mode="image")
-    return result
-    #print(f"Sleep detection result from image: {result}")
+
+def analyze_video_file(video_path: str, **kwargs):
+    """Load a video file and return a rich `SleepAnalysisResult`."""
+    frames = load_video_frames(video_path)
+    return analyze_frames(frames, mode="video", **kwargs)
 
 
 if __name__ == "__main__":
-    # Example usage
-    video_path =  'test_file.mp4' # Change this to the path of your video
-    image_path = "test_file_image.jpg"  # Change this to the path of your image
-
-    load_video(video_path)  # Analyze the video
-    load_image(image_path)  # Analyze the image
+    sample_video = "test_cases/test_file_awake.mp4"
+    sample_image = "test_cases/test_file_image_awake.jpg"
+    print("Video result:", load_video(sample_video))
+    print("Image result:", load_image(sample_image))
